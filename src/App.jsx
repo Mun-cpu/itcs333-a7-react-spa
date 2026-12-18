@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import ItemList from './components/ItemList';
 import ItemDetail from './components/ItemDetail';
 import AddItemForm from './components/AddItemForm';
@@ -9,39 +9,54 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const fetchItems = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  useEffect(() => {
+    let active = true;
 
-    try {
-      const res = await fetch('/api/items');
-      if (!res.ok) {
-        throw new Error(`Failed to load items (${res.status})`);
+    async function loadItems() {
+      setLoading(true);
+      setError('');
+
+      try {
+        const res = await fetch('/api/items');
+        if (!res.ok) {
+          throw new Error(`Failed to load items (${res.status})`);
+        }
+        const data = await res.json();
+        if (!active) return;
+        setItems(Array.isArray(data) ? data : data.items ?? []);
+      } catch (err) {
+        if (!active) return;
+        setError(err.message || 'Failed to load items.');
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
-      const data = await res.json();
-      const list = Array.isArray(data) ? data : data.items ?? [];
-      setItems(list);
-      setSelectedItem((prev) =>
-        prev ? list.find((entry) => entry.id === prev.id) ?? null : null
-      );
-    } catch (err) {
-      setError(err.message || 'Error loading items.');
-    } finally {
-      setLoading(false);
     }
+
+    loadItems();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  useEffect(() => {
-    fetchItems();
-  }, [fetchItems]);
+  function handleCreated(created) {
+    if (!created) return;
+    setItems((prev) => {
+      if (prev.some((item) => item.id === created.id)) {
+        return prev.map((item) => (item.id === created.id ? created : item));
+      }
+      return [...prev, created];
+    });
+  }
 
   return (
     <div>
       <h1>Items</h1>
 
-      <AddItemForm onCreated={fetchItems} />
+      <AddItemForm onCreated={handleCreated} />
 
-      {loading && <p role="status">Loading...</p>}
+      {loading && <p role="status">Loading items...</p>}
       {!loading && error && <p role="alert">{error}</p>}
 
       {!loading && !error && (
