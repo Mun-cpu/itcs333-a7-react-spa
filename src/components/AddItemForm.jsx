@@ -21,8 +21,8 @@ export default function AddItemForm({ onCreated }) {
 
     const payload = {
       name: trimmedName,
-      price: price === '' ? 0 : Number(price),
-      stock: stock === '' ? 0 : Number(stock),
+      ...(price !== '' ? { price: Number(price) } : {}),
+      ...(stock !== '' ? { stock: Number(stock) } : {}),
     };
 
     setSubmitting(true);
@@ -38,59 +38,60 @@ export default function AddItemForm({ onCreated }) {
         throw new Error(data.error || `Request failed (${res.status})`);
       }
 
-      const created = await res.json();
+      const created = await res.json().catch(() => ({}));
       setName('');
       setPrice('');
       setStock('0');
+
       if (onCreated) {
-        await onCreated(created);
+        await onCreated(created, payload);
       }
     } catch (err) {
-      setSubmitError(err.message || 'Failed to add item.');
+      setSubmitError(err?.message || 'Failed to add item.');
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form onSubmit={handleSubmit} noValidate aria-label="Add item form">
       <h2>Add Item</h2>
 
-      <label>
-        Name
-        <input
-          type="text"
-          name="name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          disabled={submitting}
-        />
-      </label>
+      <label htmlFor="item-name">Name</label>
+      <input
+        id="item-name"
+        type="text"
+        name="name"
+        value={name}
+        onChange={(e) => {
+          setName(e.target.value);
+          if (validationError) setValidationError('');
+        }}
+        disabled={submitting}
+      />
 
-      <label>
-        Price
-        <input
-          type="number"
-          name="price"
-          step="0.01"
-          min="0"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          disabled={submitting}
-        />
-      </label>
+      <label htmlFor="item-price">Price</label>
+      <input
+        id="item-price"
+        type="number"
+        name="price"
+        step="0.01"
+        min="0"
+        value={price}
+        onChange={(e) => setPrice(e.target.value)}
+        disabled={submitting}
+      />
 
-      <label>
-        Stock
-        <input
-          type="number"
-          name="stock"
-          min="0"
-          value={stock}
-          onChange={(e) => setStock(e.target.value)}
-          disabled={submitting}
-        />
-      </label>
+      <label htmlFor="item-stock">Stock</label>
+      <input
+        id="item-stock"
+        type="number"
+        name="stock"
+        min="0"
+        value={stock}
+        onChange={(e) => setStock(e.target.value)}
+        disabled={submitting}
+      />
 
       {validationError && <p role="alert">{validationError}</p>}
       {submitError && <p role="alert">{submitError}</p>}
