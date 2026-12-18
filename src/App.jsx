@@ -1,94 +1,95 @@
-import { useCallback, useEffect, useState } from 'react';
-import AddItemForm from './components/AddItemForm';
-import ItemDetail from './components/ItemDetail';
+import { useEffect, useState } from 'react';
 import ItemList from './components/ItemList';
+import ItemDetail from './components/ItemDetail';
+import ItemForm from './components/ItemForm';
 
-function unwrapList(payload) {
+function normalizeListPayload(payload) {
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload?.items)) return payload.items;
   if (Array.isArray(payload?.data)) return payload.data;
   return [];
 }
 
-function unwrapItem(payload) {
-  if (!payload || typeof payload !== 'object') return null;
-  if (payload.item && typeof payload.item === 'object') return payload.item;
-  if (payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)) {
-    return payload.data;
-  }
-  return payload;
-}
-
 export default function App() {
   const [items, setItems] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const fetchItems = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await fetch('/api/items');
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.error || `Failed to load items (${res.status})`);
+  useEffect(() => {
+    let active = true;
+
+    async function loadItems() {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetch('/api/items');
+        if (!res.ok) throw new Error(`Failed to load items (${res.status})`);
+        const data = await res.json();
+        if (active) setItems(normalizeListPayload(data));
+      } catch (err) {
+        if (active) setError(err.message || 'Unable to load items');
+      } finally {
+        if (active) setLoading(false);
       }
-      const data = await res.json();
-      setItems(unwrapList(data));
-    } catch (err) {
-      setError(err?.message || 'Error loading items.');
-    } finally {
-      setLoading(false);
     }
+
+    loadItems();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  useEffect(() => {
-    fetchItems();
-  }, [fetchItems]);
-
-  function handleSelectItem(item) {
-    setSelectedItem(item);
+  async function handleSelect(id) {
+    setSelectedId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/items/${id}`);
+      if (res.ok) {
+        const detail = await res.json();
+        setSelectedItem(detail?.data ?? detail);
+        return;
+      }
+    } catch {
+      // Fallback to cached item if detail route is not mocked
+    }
+    const fallback = items.find((item) => item.id === id) ?? null;
+    setSelectedItem(fallback);
   }
 
-  function handleCreated(createdPayload, submittedPayload) {
-    const created = unwrapItem(createdPayload) || {};
-    const newItem = {
-      ...submittedPayload,
-      ...created,
-      id: created.id ?? submittedPayload?.id ?? Date.now(),
-    };
-
-    setItems((prev) => {
-      const exists = prev.some((it) => it.id === newItem.id);
-      return exists
-        ? prev.map((it) => (it.id === newItem.id ? { ...it, ...newItem } : it))
-        : [...prev, newItem];
+  async function handleCreate(newEntry) {
+    const res = await fetch('/api/items', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newEntry),
     });
-    setSelectedItem(newItem);
+    if (!res.ok) {
+      throw new Error(`Failed to create item (${res.status})`);
+    }
+    const created = await res.json();
+    const record = created?.data ?? created ?? { id: Date.now(), ...newEntry };
+    setItems((prev) => [...prev, record]);
   }
 
   return (
-    <div>
-      <h1>Items</h1>
+    <main>
+      <h1>ITCS333 A7</h1>
+      <ItemForm onCreate={handleCreate} />
 
-      <AddItemForm onCreated={handleCreated} />
-
-      {loading && <p role="status">Loading items...</p>}
-      {!loading && error && <p role="alert">{error}</p>}
+      {loading && <p role="status">Loading...</p>}
+      {error && <p role="alert">{error}</p>}
 
       {!loading && !error && (
-        <ItemList
-          items={items}
-          selectedId={selectedItem?.id ?? null}
-          onSelect={handleSelectItem}
-        />
+        <div>
+          <ItemList
+            items={items}
+            selectedId={selectedId}
+            onSelect={handleSelect}
+          />
+          <ItemDetail item={selectedItem} onBack={() => setSelectedItem(null)} />
+        </div>
       )}
-
-      <ItemDetail
-        item={selectedItem}
-        onClear={() => setSelectedItem(null)}
-      />
-    </div>
+    </main>
   );
 }
