@@ -5,20 +5,17 @@ export default function ItemList({ items, selectedId, onSelect }) {
 
   return (
     <ul>
-      {items.map((item) => {
-        const isSelected = item.id === selectedId;
-        return (
-          <li key={item.id}>
-            <button
-              type="button"
-              onClick={() => onSelect(item)}
-              aria-pressed={isSelected}
-            >
-              {item.name}
-            </button>
-          </li>
-        );
-      })}
+      {items.map((item) => (
+        <li key={item.id}>
+          <button
+            type="button"
+            onClick={() => onSelect(item)}
+            aria-pressed={item.id === selectedId}
+          >
+            {item.name}
+          </button>
+        </li>
+      ))}
     </ul>
   );
 }
