@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 export default function AddItemForm({ onCreated }) {
   const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
+  const [price, setPrice] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -19,24 +19,27 @@ export default function AddItemForm({ onCreated }) {
     setSubmitting(true);
 
     try {
+      const payload = { name: trimmedName };
+      if (price !== '') {
+        payload.price = Number(price);
+      }
+
       const res = await fetch('/api/items', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: trimmedName,
-          description: description.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to create item (${res.status})`);
+        throw new Error(`Failed to add item (${res.status})`);
       }
 
+      const created = await res.json();
       setName('');
-      setDescription('');
-      await onCreated();
+      setPrice('');
+      onCreated(created);
     } catch (err) {
-      setError(err.message || 'Could not add item.');
+      setError(err.message || 'Failed to add item.');
     } finally {
       setSubmitting(false);
     }
@@ -57,19 +60,20 @@ export default function AddItemForm({ onCreated }) {
         />
       </div>
       <div>
-        <label htmlFor="item-description">Description</label>
+        <label htmlFor="item-price">Price</label>
         <input
-          id="item-description"
-          name="description"
-          type="text"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          id="item-price"
+          name="price"
+          type="number"
+          step="0.01"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
           disabled={submitting}
         />
       </div>
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={submitting}>
-        {submitting ? 'Saving...' : 'Add Item'}
+        {submitting ? 'Adding...' : 'Add Item'}
       </button>
     </form>
   );
