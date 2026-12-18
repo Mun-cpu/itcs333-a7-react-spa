@@ -1,25 +1,23 @@
 export default function ItemList({ items, selectedId, onSelect }) {
-  if (items.length === 0) {
-    return <p>No items found.</p>;
+  if (!items.length) {
+    return <p>No items available.</p>;
   }
 
   return (
-    <ul>
-      {items.map((item) => {
-        const isSelected = item.id === selectedId;
-        return (
+    <section aria-label="Items">
+      <ul>
+        {items.map((item) => (
           <li key={item.id}>
             <button
               type="button"
-              onClick={() => onSelect(item)}
-              aria-pressed={isSelected}
+              aria-pressed={item.id === selectedId}
+              onClick={() => onSelect(item.id)}
             >
-              {item.name}
-              {item.price !== undefined ? ` — $${Number(item.price).toFixed(2)}` : ''}
+              {item.title ?? item.name ?? `Item ${item.id}`}
             </button>
           </li>
-        );
-      })}
-    </ul>
+        ))}
+      </ul>
+    </section>
   );
 }
