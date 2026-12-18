@@ -1,13 +1,64 @@
-// ITCS333 A7 starter — root component.
-// Build your app here (or split into components in src/components/).
-// The API base is /api/items (mocked in tests and in dev via src/mocks).
+import { useCallback, useEffect, useState } from 'react';
+import AddItemForm from './components/AddItemForm';
+import ItemDetail from './components/ItemDetail';
+import ItemList from './components/ItemList';
 
 export default function App() {
+  const [items, setItems] = useState([]);
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchItems = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/items');
+      if (!res.ok) {
+        throw new Error(`Failed to load items (${res.status})`);
+      }
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : data.data ?? [];
+      setItems(list);
+    } catch (err) {
+      setError(err.message || 'Error loading items.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchItems();
+  }, [fetchItems]);
+
+  async function handleCreated(created) {
+    await fetchItems();
+    if (created && created.id !== undefined) {
+      setSelectedItem(created);
+    }
+  }
+
   return (
     <div>
       <h1>Items</h1>
-      {/* TODO: list view, detail view, add-form, loading & error states */}
-      <p>TODO: implement the Items app (see README).</p>
+
+      <AddItemForm onCreated={handleCreated} />
+
+      {loading && <p role="status">Loading...</p>}
+      {!loading && error && <p role="alert">{error}</p>}
+
+      {!loading && !error && (
+        <ItemList
+          items={items}
+          selectedId={selectedItem?.id ?? null}
+          onSelect={(item) => setSelectedItem(item)}
+        />
+      )}
+
+      <ItemDetail
+        item={selectedItem}
+        onClear={() => setSelectedItem(null)}
+      />
     </div>
   );
 }
