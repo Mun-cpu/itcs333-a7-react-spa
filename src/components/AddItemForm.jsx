@@ -60,7 +60,7 @@ export default function AddItemForm({ onCreated }) {
         />
       </div>
       <div>
-        <label htmlFor="item-price">Price</label>
+        <label htmlFor="item-price">Unit Cost</label>
         <input
           id="item-price"
           name="price"
